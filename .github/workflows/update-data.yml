@@ -1,0 +1,36 @@
+name: Mettre à jour les données météo
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/update-data.yml"
+      - "fetch.py"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Aller chercher les 4 modèles Open-Meteo (7 points de route)
+        run: python3 fetch.py
+      - name: Déposer data.json si changé
+        run: |
+          if [ -z "$(git status --porcelain -- data.json)" ]; then
+            echo "data.json inchangé, rien à déposer."
+            exit 0
+          fi
+          git config user.name "meteo-deneigement-bot"
+          git config user.email "actions@github.com"
+          git add data.json
+          git commit -m "Données météo fraîches $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push
